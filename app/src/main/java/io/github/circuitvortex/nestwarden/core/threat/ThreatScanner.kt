@@ -8,8 +8,8 @@ import io.github.circuitvortex.nestwarden.core.shell.Commands
 import io.github.circuitvortex.nestwarden.core.shell.PrivilegedShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
@@ -363,7 +363,14 @@ class ThreatScanner(private val context: Context) {
                 ),
                 notes = listOfNotNull(reason),
             )
-        val ai = info.applicationInfo
+        val ai = info.applicationInfo ?: return ThreatReport(
+            label = pkg, pkg = pkg, version = "?", apkPath = "", sha256 = "",
+            certSubject = "", certSha256 = "", targetSdk = 0, systemApp = false,
+            debuggable = false, allowBackup = false, classCount = 0, nativeLibs = 0,
+            permissions = emptyList(), score = 0,
+            findings = listOf(ThreatFinding("No application info", "PackageInfo.applicationInfo is null", "Android returned no metadata for this package.", ThreatSeverity.INFO, 0)),
+            notes = listOfNotNull(reason),
+        )
         val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(pkg)
         val (subject, certSha) = certInfo(info.signingInfo)
         val permissions = info.requestedPermissions?.toList().orEmpty()
@@ -388,7 +395,7 @@ class ThreatScanner(private val context: Context) {
             ThreatSeverity.LOW, 3,
         )
         return ThreatReport(
-            label = label, pkg = pkg, version = info.versionName ?: "?", apkPath = ai.sourceDir ?: "",
+            label = label, pkg = pkg, version = info.versionName ?: "?", apkPath = ai.sourceDir,
             sha256 = "", certSubject = subject, certSha256 = certSha,
             targetSdk = ai.targetSdkVersion, systemApp = system, debuggable = debug, allowBackup = backup,
             classCount = 0, nativeLibs = 0, permissions = permissions,
