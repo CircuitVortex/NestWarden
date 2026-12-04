@@ -1,66 +1,63 @@
 # NestWarden
 
-Android debloater and APK threat scanner. Shizuku-powered, reversible, offline-first.
+**Android debloater, optimizer and APK threat scanner.** Shizuku-powered, reversible, offline-first.
 
-Built and signed by GitHub Actions — every push produces an installable APK artifact.
+> **Built on [Prune](https://github.com/cyb3rl00m/prune-debloater)** by
+> [cyb3rl00m](https://github.com/cyb3rl00m) — GPL-3.0. The debloat engine, package
+> classifier, OEM rule sets, plan/restore history and Compose design language all come
+> from Prune. NestWarden is a rebranded fork with a new visual identity and an added
+> APK threat scanner. See [NOTICE](NOTICE).
 
-## What it does
+## Features
 
-**Debloat**
-- Recognizes the device: brand, manufacturer, model, codename, Android/SDK, patch level
-- Inventories every installed package with version, type and enabled state
-- Matches packages against the Universal Android Debloater database (5,399 entries)
-- Disables packages through Shizuku with `pm disable-user --user 0`
-- Journalled: every action is recorded before execution, one tap restores everything
+**Debloat (from Prune)**
+- Detects manufacturer and firmware, loads per-OEM rules for Samsung, Pixel, Xiaomi,
+  Huawei, Honor, OPPO/OnePlus/realme, Motorola and a generic Android set
+- Classifies every package: what it is, removal risk, dependencies and "needed by"
+- Four debloat levels with a review screen before anything runs
+- Every change recorded with its prior state, verified after, and undoable
+- Emergency restore script export
 
-**APK threat scanner** *(in progress)*
-- Static analysis of installed apps and any APK file
-- Manifest, certificate, DEX and native-library inspection
-- Opt-in VirusTotal hash reputation
-- Explainable weighted score with per-finding evidence
+**Optimize (from Prune)**
+- Background app-ops, idle maintenance, cache trimming and animation scales
+- Recommendations based on real usage data
 
-## Safety model
-
-- Hard-protected list that can never be disabled (SystemUI, Settings, Phone, GMS, launcher, telephony, providers)
-- Disable only — no uninstall by default
-- Expert-tier packages require explicit confirmation
-- Full journal with one-tap restore
-- No IMEI, serial, accounts, contacts, location or app data is ever read
+**Threat scanner (new in NestWarden)**
+- Static analysis of any APK file or installed app
+- Manifest/permissions, signing certificate, DEX API surface, native libraries
+- Detects accessibility-service, device-admin and notification-listener capabilities
+- Explainable weighted 0–100 score with per-finding evidence and MITRE-style rationale
+- Opt-in design: never auto-acts, never uploads by default
 
 ## Requirements
 
-- Android 8.0+ (API 26)
-- [Shizuku](https://shizuku.rikka.app/) for any action that changes state
-- No root required
-
-## Install
-
-1. Open the latest **Actions** run
-2. Download the `NestWarden-debug` artifact
-3. Install the APK (allow install from unknown sources)
-4. Install Shizuku and start it once via Wireless debugging
-5. Open NestWarden → Connect Shizuku
+- Android 9+ (API 28)
+- [Shizuku](https://shizuku.rikka.app/) for privileged actions (no root required)
+- Root is optional and detected automatically
 
 ## Build
 
-GitHub Actions handles it: `.github/workflows/build.yml`.
-
-Locally, with JDK 17 and Android SDK:
+GitHub Actions builds every push — see the **Actions** tab for the APK artifact.
+Locally:
 
 ```bash
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
 ```
 
-The APK lands in `app/build/outputs/apk/debug/`.
+## Credits
 
-## Limits
+NestWarden would not exist without **Prune**:
 
-- Static analysis only — no runtime sandbox, packed or obfuscated malware can evade it
-- Not an antivirus — no real-time protection
-- Some OEM packages refuse `disable-user`; recovery falls back to `install-existing`
+- Upstream: https://github.com/cyb3rl00m/prune-debloater
+- Author: cyb3rl00m
+- License: GPL-3.0
+
+The Universal Android Debloater package database is also GPL-3.0:
+https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation
+
+NestWarden's additions (threat scanner, rebrand, retheme) are released under the same
+GPL-3.0 license. Original copyright notices are preserved.
 
 ## License
 
-GPL-3.0. The bundled debloat database comes from the
-[Universal Android Debloater](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)
-project, which is GPL-3.0.
+GPL-3.0. See [LICENSE](LICENSE).

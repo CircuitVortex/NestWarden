@@ -1,0 +1,27 @@
+NestWarden
+==========
+
+This project is a fork of Prune.
+
+Upstream project: Prune — Open-source Android debloater and optimizer
+Upstream URL:     https://github.com/cyb3rl00m/prune-debloater
+Upstream author:  cyb3rl00m
+Upstream license: GNU General Public License v3.0
+
+NestWarden reuses Prune's debloat engine, package classifier, OEM rule sets,
+plan and restore history, shell access layer and Compose component library.
+NestWarden adds:
+
+  - a rebrand and a new color/theme identity
+  - an APK threat scanner (static analysis, explainable scoring)
+  - additional integrations with the existing plan and restore system
+
+All modified files remain under the GNU General Public License v3.0.
+The full license text is in LICENSE.
+
+Bundled data
+------------
+
+Package classification data derives from the Universal Android Debloater project:
+https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation
+Licensed under GPL-3.0.

@@ -1,8 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NestWarden" parent="android:Theme.Material.Light.DarkActionBar">
-        <item name="android:colorPrimary">#101820</item>
-        <item name="android:colorPrimaryDark">#0A0F14</item>
-        <item name="android:colorAccent">#38BDF8</item>
-        <item name="android:windowBackground">#F7F9FB</item>
+    <style name="Theme.NestWarden" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nestwarden_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

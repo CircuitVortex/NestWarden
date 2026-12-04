@@ -1,0 +1,14 @@
+{
+ "files": [
+  "core.json",
+  "android_tv.json",
+  "google_pixel.json",
+  "honor.json",
+  "huawei.json",
+  "motorola.json",
+  "oplus.json",
+  "others.json",
+  "samsung.json",
+  "xiaomi.json"
+ ]
+}

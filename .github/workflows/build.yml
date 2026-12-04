@@ -1,41 +1,196 @@
-name: Build APK
+name: build
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [main, "feature/**", "fix/**"]
+    tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build, unit tests, lint
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.NESTWARDEN_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/prune-release.jks"
+            echo "NESTWARDEN_KEYSTORE_FILE=$RUNNER_TEMP/prune-release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No release keystore secret: release APK will be signed with the debug key."
+          fi
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NestWarden-debug
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
 
-      - name: Attach APK to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - name: Build APKs
+        env:
+          NESTWARDEN_KEYSTORE_PASSWORD: ${{ secrets.NESTWARDEN_KEYSTORE_PASSWORD }}
+          NESTWARDEN_KEY_ALIAS: ${{ secrets.NESTWARDEN_KEY_ALIAS }}
+          NESTWARDEN_KEY_PASSWORD: ${{ secrets.NESTWARDEN_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease assembleDebug assembleDebugAndroidTest lintRelease
+
+      - name: Verify release signature
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs --verbose app/build/outputs/apk/release/app-release.apk | head -20
+          VERSION=$(grep -m1 'versionName = ' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/NestWarden-${VERSION}.apk"
+          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
         with:
-          files: app/build/outputs/apk/debug/*.apk
+          name: apks
+          path: |
+            dist/
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+
+  emulator:
+    name: Emulator tests (API ${{ matrix.api }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+
+      - name: Download Shizuku (latest release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apks/shizuku
+          gh release download -R RikkaApps/Shizuku -p '*.apk' -D apks/shizuku || echo "Shizuku download failed"
+          ls -l apks/shizuku
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ci-emulator.sh apks
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-results-api${{ matrix.api }}
+          path: emulator-results/
+
+      # Also publish results to a throwaway branch: easier to fetch than artifacts from restricted networks.
+      - name: Publish results to the ci-results branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/pub/apk
+          cp -r emulator-results /tmp/pub/ 2>/dev/null || true
+          gzip -9 /tmp/pub/emulator-results/logcat-*.txt 2>/dev/null || true
+          cp apks/dist/* /tmp/pub/apk/ 2>/dev/null || true
+          echo "${GITHUB_SHA}" > /tmp/pub/COMMIT
+          cd /tmp/pub
+          git init -q -b ci-results
+          git add -A
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "CI results for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-results
+
+  tv:
+    name: Android TV emulator (API 34)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run release APK on Android TV
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ci-tv.sh apks
+
+      - name: Publish results to the ci-results-tv branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/pub
+          cp -r tv-results /tmp/pub/ 2>/dev/null || true
+          gzip -9 /tmp/pub/tv-results/logcat.txt 2>/dev/null || true
+          echo "${GITHUB_SHA}" > /tmp/pub/COMMIT
+          cd /tmp/pub
+          git init -q -b ci-results-tv
+          git add -A
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "TV results for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-results-tv

@@ -1,0 +1,33 @@
+name: publish-release
+
+# Publishes a GitHub release from a signed APK.
+# Release APKs are signed outside CI (the signing key is not stored on GitHub).
+# To release: push a branch named release-publish that contains
+#   apk/NestWarden-<version>.apk and apk/SHA256SUMS.txt, and docs/release-notes/v<version>.md
+on:
+  push:
+    branches: [release-publish]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check APK and checksum
+        run: |
+          cd apk && sha256sum -c SHA256SUMS.txt
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs NestWarden-*.apk | grep -q "CN=cyb3rl00m"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(ls apk/NestWarden-*.apk | sed -E 's/.*NestWarden-(.*)\.apk/\1/')
+          TAG="v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 && { echo "Release $TAG already exists"; exit 1; }
+          gh release create "$TAG" apk/NestWarden-$VERSION.apk apk/SHA256SUMS.txt \
+            --target main --title "NestWarden $VERSION" --notes-file "docs/release-notes/$TAG.md" --latest
+          git push origin --delete release-publish || true
