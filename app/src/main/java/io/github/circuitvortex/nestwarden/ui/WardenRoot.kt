@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ import io.github.circuitvortex.nestwarden.ui.screens.RestoreScreen
 import io.github.circuitvortex.nestwarden.ui.screens.ReviewScreen
 import io.github.circuitvortex.nestwarden.ui.screens.SettingsScreen
 import io.github.circuitvortex.nestwarden.ui.screens.SetupScreen
+import io.github.circuitvortex.nestwarden.ui.screens.ThreatScreen
 
 object Routes {
     const val HOME = "home"
@@ -74,6 +76,7 @@ object Routes {
     const val DEVICE = "device"
     const val COMPAT = "compat"
     const val DUPLICATES = "duplicates"
+    const val GUARD = "guard"
 
     fun customize(level: DebloatLevel) = "customize/${level.number}"
     fun app(pkg: String) = "app/$pkg"
@@ -87,7 +90,7 @@ private val tabs = listOf(
     Tab(Routes.HOME, "Home", Icons.Outlined.Dashboard),
     Tab(Routes.DEBLOAT, "Debloat", Icons.Outlined.ContentCut),
     Tab(Routes.APPS, "Packages", Icons.Outlined.Apps),
-    Tab(Routes.OPTIMIZE, "Optimize", Icons.Outlined.AutoFixHigh),
+    Tab(Routes.GUARD, "Guard", Icons.Outlined.Shield),
     Tab(Routes.RESTORE, "Restore", Icons.Outlined.History),
 )
 
@@ -150,6 +153,7 @@ fun WardenRoot(vm: AppViewModel) {
                 composable(Routes.DEBLOAT) { DebloatScreen(vm, nav) }
                 composable(Routes.APPS) { AppsScreen(vm, nav) }
                 composable(Routes.OPTIMIZE) { OptimizeScreen(vm, optimizeVm, nav) }
+                composable(Routes.GUARD) { ThreatScreen() }
                 composable(Routes.RESTORE) { RestoreScreen(vm, nav) }
                 composable(Routes.CUSTOMIZE, arguments = listOf(navArgument("level") { type = NavType.IntType })) {
                     CustomizeScreen(vm, nav, DebloatLevel.of(it.arguments?.getInt("level") ?: 2))

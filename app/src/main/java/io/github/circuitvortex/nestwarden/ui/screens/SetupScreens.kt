@@ -230,6 +230,13 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
                 Spacer(Modifier.height(8.dp))
                 Text("Package descriptions come from the Universal Android Debloater Next Generation community list (GPL-3.0). NestWarden's own safety rules always override it.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Text("NestWarden is a fork of Prune by cyb3rl00m (GPL-3.0). The debloat engine, OEM rules, plan/restore system and Compose design language come from Prune; the APK threat scanner and this visual identity are NestWarden additions.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/cyb3rl00m/prune-debloater"))) }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Prune upstream · credits") }
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/CircuitVortex/NestWarden"))) }

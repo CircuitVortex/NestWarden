@@ -118,6 +118,32 @@ class ShizukuShell(
         r
     }
 
+    override suspend fun readFile(path: String, maxBytes: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val method = newProcessMethod ?: return@withContext null
+        runCatching {
+            val p = method.invoke(null, arrayOf("cat", path), null, null) as Process
+            runCatching { p.outputStream.close() }
+            thread { runCatching { p.errorStream.readBytes() } }
+            val out = java.io.ByteArrayOutputStream()
+            var total = 0L
+            var overflow = false
+            p.inputStream.use { input ->
+                val buf = ByteArray(65536)
+                var n = input.read(buf)
+                while (n > 0) {
+                    total += n
+                    if (total > maxBytes) { overflow = true; break }
+                    out.write(buf, 0, n)
+                    n = input.read(buf)
+                }
+            }
+            if (overflow) { runCatching { p.destroy() }; null } else {
+                p.waitFor()
+                out.toByteArray()
+            }
+        }.getOrNull()
+    }
+
     /** Runs the command in Shizuku's server process (Shizuku.newProcess, private since API 13, so reflection). */
     private fun runRemoteProcess(argv: List<String>, timeoutMs: Long): ShellResult {
         val method = newProcessMethod ?: return ShellResult(ERROR_NO_BACKEND, "",

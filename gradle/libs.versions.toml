@@ -10,6 +10,7 @@ serialization = "1.7.3"
 coroutines = "1.9.0"
 datastore = "1.1.1"
 shizuku = "13.1.5"
+dexlib2 = "2.5.2"
 junit = "4.13.2"
 androidxJunit = "1.2.1"
 testRunner = "1.6.2"
@@ -36,6 +37,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+dexlib2 = { group = "org.smali", name = "dexlib2", version.ref = "dexlib2" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "testRunner" }

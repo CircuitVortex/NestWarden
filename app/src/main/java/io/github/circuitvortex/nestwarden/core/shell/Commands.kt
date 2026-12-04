@@ -20,6 +20,9 @@ interface PrivilegedShell {
     /** uid the commands run as: 2000 = shell, 0 = root. */
     val uid: Int
     suspend fun run(argv: List<String>, timeoutMs: Long = 60_000): ShellResult
+
+    /** Reads a file byte-for-byte with shell/root privileges. Returns null if it cannot. */
+    suspend fun readFile(path: String, maxBytes: Long = 64L * 1024 * 1024): ByteArray? = null
 }
 
 /**

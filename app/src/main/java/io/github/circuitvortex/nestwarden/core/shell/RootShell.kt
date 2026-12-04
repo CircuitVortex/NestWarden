@@ -2,6 +2,7 @@ package io.github.circuitvortex.nestwarden.core.shell
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -12,6 +13,13 @@ class RootShell : PrivilegedShell {
 
     override suspend fun run(argv: List<String>, timeoutMs: Long): ShellResult = withContext(Dispatchers.IO) {
         exec(listOf("su", "-c", Commands.toShell(argv)), timeoutMs)
+    }
+
+    override suspend fun readFile(path: String, maxBytes: Long): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val f = File(path)
+            if (!f.isFile || !f.canRead() || f.length() > maxBytes) null else f.readBytes()
+        }.getOrNull()
     }
 
     companion object {
