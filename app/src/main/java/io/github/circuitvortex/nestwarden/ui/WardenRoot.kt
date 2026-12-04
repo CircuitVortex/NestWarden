@@ -46,6 +46,7 @@ import androidx.navigation.navArgument
 import io.github.circuitvortex.nestwarden.core.optimize.OptimizationSection
 import io.github.circuitvortex.nestwarden.core.plan.DebloatLevel
 import io.github.circuitvortex.nestwarden.ui.screens.AppDetailScreen
+import io.github.circuitvortex.nestwarden.ui.screens.AiPlanScreen
 import io.github.circuitvortex.nestwarden.ui.screens.AppsScreen
 import io.github.circuitvortex.nestwarden.ui.screens.BatchScreen
 import io.github.circuitvortex.nestwarden.ui.screens.CustomizeScreen
@@ -77,6 +78,7 @@ object Routes {
     const val COMPAT = "compat"
     const val DUPLICATES = "duplicates"
     const val GUARD = "guard"
+    const val AI = "ai"
 
     fun customize(level: DebloatLevel) = "customize/${level.number}"
     fun app(pkg: String) = "app/$pkg"
@@ -154,6 +156,7 @@ fun WardenRoot(vm: AppViewModel) {
                 composable(Routes.APPS) { AppsScreen(vm, nav) }
                 composable(Routes.OPTIMIZE) { OptimizeScreen(vm, optimizeVm, nav) }
                 composable(Routes.GUARD) { ThreatScreen() }
+                composable(Routes.AI) { AiPlanScreen(vm, nav) }
                 composable(Routes.RESTORE) { RestoreScreen(vm, nav) }
                 composable(Routes.CUSTOMIZE, arguments = listOf(navArgument("level") { type = NavType.IntType })) {
                     CustomizeScreen(vm, nav, DebloatLevel.of(it.arguments?.getInt("level") ?: 2))
