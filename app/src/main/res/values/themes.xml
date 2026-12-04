@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.NestWarden" parent="android:Theme.Material.Light.DarkActionBar">
+        <item name="android:colorPrimary">#101820</item>
+        <item name="android:colorPrimaryDark">#0A0F14</item>
+        <item name="android:colorAccent">#38BDF8</item>
+        <item name="android:windowBackground">#F7F9FB</item>
+    </style>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">NestWarden</string>
+    <string name="tagline">Debloat + APK threat scanner</string>
+</resources>
