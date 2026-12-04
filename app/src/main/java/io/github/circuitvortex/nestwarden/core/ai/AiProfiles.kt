@@ -6,9 +6,11 @@ import io.github.circuitvortex.nestwarden.core.model.Risk
 import io.github.circuitvortex.nestwarden.core.optimize.AnimationState
 import kotlin.math.roundToInt
 
-enum class AiMode(val label: String, val blurb: String) {
-    SAFE("Safe", "Conservative: only clear wins, keep everything people notice."),
-    AGGRESSIVE("Aggressive", "Maximum cleanup: remove optional parts, accept lost features."),
+enum class AiMode(val level: Int, val label: String, val blurb: String) {
+    MINIMAL(1, "Minimal", "Only obvious bloat: promoted, carrier and preload apps plus ad/tip services. Nothing you might notice is touched."),
+    BALANCED(2, "Balanced", "Debloat's default: clear extras, diagnostics and data collection, but keep manufacturer and Google ecosystems."),
+    AGGRESSIVE(3, "Aggressive", "Go further: Google apps you do not need, optional system parts, ecosystem extras you never use. Expect lost features."),
+    EXTREME(4, "Extreme", "Every selectable package is on the table. Maximum cleanup and maximum risk: read every warning in review."),
 }
 
 enum class AiSection { DEBLOAT, OPTIMIZE }
@@ -27,7 +29,13 @@ object AiProfiles {
         appendLine()
         appendHeader(device)
         appendLine()
-        appendLine("GOAL: ${mode.label.uppercase()} cleanup. ${mode.blurb}")
+        appendLine("GOAL: LEVEL ${mode.level} — ${mode.label.uppercase()} cleanup. ${mode.blurb}")
+        appendLine()
+        appendLine("LEVELS (match the level I selected)")
+        appendLine("- L1 Minimal: only promoted/carrier/third-party preload apps and ad/tip/promotion services.")
+        appendLine("- L2 Balanced: L1 plus diagnostics, telemetry, data collection and optional manufacturer apps; keep ecosystems working.")
+        appendLine("- L3 Aggressive: L2 plus unneeded Google apps, optional system components and ecosystem parts the user does not use.")
+        appendLine("- L4 Extreme: every package that is optional, including risky ones. Never essentials.")
         appendLine()
         appendLine("RULES")
         appendLine("- Only use package names from the list below. Never invent or guess a package.")
@@ -35,7 +43,7 @@ object AiProfiles {
         appendLine("- Keep anything needed for calls, SMS, emergency services, system UI, launcher, keyboard, settings, SIM/telephony, package installer and security updates.")
         appendLine("- Prefer disabling optional OEM/carrier/Google extras, ads, telemetry, duplicate apps and unused preloads.")
         appendLine("- If unsure, keep it. Losing a feature must be worth it.")
-        appendLine("- Safe mode: only obviously optional apps. Aggressive mode: also advertising, analytics, duplicated galleries/browsers/stores, unused ecosystem extras and heavy Google apps.")
+        appendLine("- Stay inside the selected level. Do not add aggressive removals to Minimal.")
         appendLine()
         appendLine("PACKAGES (one per line: package | name | risk | debloat level 1-4 | system/user | last used | source)")
         apps.filter { it.facts.installedForUser && !it.isLocked }
@@ -74,7 +82,7 @@ object AiProfiles {
             appendLine("Current animation scales: window ${animations.window}×, transition ${animations.transition}×, animator ${animations.animator}×")
         }
         appendLine()
-        appendLine("GOAL: ${mode.label.uppercase()} optimization. ${mode.blurb}")
+        appendLine("GOAL: LEVEL ${mode.level} — ${mode.label.uppercase()} optimization. ${mode.blurb}")
         appendLine()
         appendLine("ALLOWED COMMANDS — use only these, one per line:")
         appendLine("ANIMATIONS <0|0.5|1>          system-wide animation scale")
@@ -91,8 +99,10 @@ object AiProfiles {
         appendLine("RULES")
         appendLine("- Only reference packages from the list below for package commands.")
         appendLine("- Never restrict messaging, calling, alarms, banking, authenticator, accessibility, VPN, keyboard, launcher or system packages.")
-        appendLine("- Safe mode: 0.5× animations, background restrictions only for apps unused 30+ days, no cache clearing unless clearly needed.")
-        appendLine("- Aggressive mode: 0× animations, restrictions for unused 14+ days, notifications off for ad-heavy apps, battery-exemption removal.")
+        appendLine("- L1 Minimal: 0.5× animations, restrictions only for apps unused 90+ days, nothing else.")
+        appendLine("- L2 Balanced: L1 plus notifications off for obvious ad apps and DRM-free battery-exemption cleanup after 60+ days unused.")
+        appendLine("- L3 Aggressive: 0.5× animations, restrictions for 30+ days unused, notifications off for ad-heavy apps, battery-exemption removal.")
+        appendLine("- L4 Extreme: 0× animations, restrictions for 14+ days unused, aggressive notification and exemption cleanup; still keep critical apps.")
         appendLine("- Do not suggest anything that can brick the phone or break OTA updates.")
         appendLine()
         appendLine("APPS (package | name | last used | notification permission | battery exempt)")

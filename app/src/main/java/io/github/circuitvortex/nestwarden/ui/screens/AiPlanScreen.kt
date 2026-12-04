@@ -86,21 +86,26 @@ fun AiPlanScreen(appVm: AppViewModel, nav: Nav, vm: AiPlanViewModel = viewModel(
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AiMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = state.mode == mode,
-                        onClick = { vm.setMode(mode) },
-                        label = { Text(mode.label) },
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AiMode.entries.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { mode ->
+                            FilterChip(
+                                selected = state.mode == mode,
+                                onClick = { vm.setMode(mode) },
+                                label = { Text(mode.label) },
+                                leadingIcon = { Text("L${mode.level}", style = MaterialTheme.typography.labelSmall) },
+                            )
+                        }
+                    }
                 }
             }
         }
         item {
             Text(
-                state.mode.blurb + if (state.section == AiSection.DEBLOAT)
-                    " Debloat and optimizer are separate: this brief only plans app removals; the optimizer has its own plan." else
-                    " Optimizer actions apply immediately on review confirmation.",
+                "Level ${state.mode.level} · ${state.mode.blurb} " + if (state.section == AiSection.DEBLOAT)
+                    "Debloat and optimizer are separate: this brief only plans app removals." else
+                    "Optimizer changes apply after you confirm the imported plan.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
