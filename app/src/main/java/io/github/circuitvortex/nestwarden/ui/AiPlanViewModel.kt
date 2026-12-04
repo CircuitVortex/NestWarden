@@ -14,10 +14,13 @@ import io.github.circuitvortex.nestwarden.core.plan.Plan
 import io.github.circuitvortex.nestwarden.core.plan.PlanBuilder
 import io.github.circuitvortex.nestwarden.core.plan.PlannedChange
 import io.github.circuitvortex.nestwarden.core.plan.ProfileOptions
+import io.github.circuitvortex.nestwarden.core.settings.AppSettings
 import io.github.circuitvortex.nestwarden.repository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -43,6 +46,7 @@ class AiPlanViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repo = application.repository
     private val optimizer = repo.optimizer
+    private val settings = repo.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private val _state = MutableStateFlow(AiPlanState())
     val state: StateFlow<AiPlanState> = _state.asStateFlow()
@@ -89,7 +93,7 @@ class AiPlanViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun validateDebloat(plan: ParsedAiPlan): AiImport {
         val used = io.github.circuitvortex.nestwarden.core.settings.SettingsStore.effectiveUsed(
-            repo.settings.settings.value,
+            settings.value,
             repo.database.ecosystems.map { it.key }.toSet(),
         )
         val options = ProfileOptions.defaults(DebloatLevel.CUSTOM, used)
