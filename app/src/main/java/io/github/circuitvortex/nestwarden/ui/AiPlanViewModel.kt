@@ -35,7 +35,7 @@ data class AiImport(
 
 data class AiPlanState(
     val section: AiSection = AiSection.DEBLOAT,
-    val mode: AiMode = AiMode.SAFE,
+    val mode: AiMode = AiMode.MINIMAL,
     val brief: String = "",
     val imported: AiImport? = null,
     val importError: String? = null,
