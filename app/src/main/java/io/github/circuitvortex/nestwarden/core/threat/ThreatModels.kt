@@ -36,6 +36,7 @@ data class ThreatReport(
     val permissions: List<String>,
     val score: Int,
     val findings: List<ThreatFinding>,
+    val notes: List<String> = emptyList(),
 ) {
     val tier: String
         get() = when {
@@ -60,5 +61,6 @@ data class ThreatReport(
         append("Debug build: ").append(if (debuggable) "yes" else "no").append('\n')
         append("Backup allowed: ").append(if (allowBackup) "yes" else "no").append('\n')
         append("Findings: ").append(findings.size)
+        notes.forEach { n -> append('\n').append("Note: ").append(n) }
     }
 }

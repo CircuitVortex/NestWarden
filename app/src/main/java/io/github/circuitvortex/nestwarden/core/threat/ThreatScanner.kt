@@ -2,6 +2,8 @@ package io.github.circuitvortex.nestwarden.core.threat
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.SigningInfo
+import android.provider.Settings
 import io.github.circuitvortex.nestwarden.core.shell.Commands
 import io.github.circuitvortex.nestwarden.core.shell.PrivilegedShell
 import kotlinx.coroutines.Dispatchers
@@ -22,23 +24,31 @@ import java.util.zip.ZipFile
  */
 class ThreatScanner(private val context: Context) {
 
-    suspend fun scanInstalled(shell: PrivilegedShell, pkg: String): ThreatReport = withContext(Dispatchers.IO) {
+    suspend fun scanInstalled(shell: PrivilegedShell?, pkg: String): ThreatReport = withContext(Dispatchers.IO) {
         require(Commands.isValidPackage(pkg)) { "Invalid package name" }
-        val r = shell.run(listOf("pm", "path", pkg), 30_000)
-        check(r.exitCode == 0) { r.output.ifBlank { "pm path failed for $pkg" } }
-        val paths = r.stdout.lineSequence()
-            .map { it.trim() }
-            .filter { it.startsWith("package:") }
-            .map { it.removePrefix("package:") }
-            .toList()
-        val base = paths.firstOrNull { it.endsWith("/base.apk") } ?: paths.firstOrNull()
-            ?: error("No APK path reported for $pkg")
-        require(base.matches(Regex("^/[A-Za-z0-9._/\\-]+$"))) { "Refusing suspicious APK path" }
-        val bytes = shell.readFile(base, MAX_APK_BYTES) ?: error("Could not read $base")
-        val dir = File(context.cacheDir, "threat").apply { mkdirs() }
-        val file = File(dir, "$pkg.apk")
-        file.writeBytes(bytes)
-        scanFile(file, shell)
+        if (shell == null) return@withContext scanPackageMetadata(pkg, "Shizuku or root is not connected")
+        try {
+            val r = shell.run(listOf("pm", "path", pkg), 30_000)
+            check(r.exitCode == 0) { r.output.ifBlank { "pm path failed for $pkg" } }
+            val paths = r.stdout.lineSequence()
+                .map { it.trim() }
+                .filter { it.startsWith("package:") }
+                .map { it.removePrefix("package:") }
+                .toList()
+            val base = paths.firstOrNull { it.endsWith("/base.apk") } ?: paths.firstOrNull()
+                ?: error("No APK path reported for $pkg")
+            // Android 11+ paths contain ~ and = (e.g. /data/app/~~ab==/pkg/base.apk).
+            require(base.matches(Regex("^/[A-Za-z0-9._~/+=@-]+$")) && !base.contains("..")) {
+                "Refusing suspicious APK path"
+            }
+            val bytes = shell.readFile(base, MAX_APK_BYTES) ?: error("Could not read $base")
+            val dir = File(context.cacheDir, "threat").apply { mkdirs() }
+            val file = File(dir, "$pkg.apk")
+            file.writeBytes(bytes)
+            scanFile(file, shell)
+        } catch (e: Exception) {
+            scanPackageMetadata(pkg, e.message ?: "The APK could not be read")
+        }
     }
 
     suspend fun scanFile(file: File, shell: PrivilegedShell? = null): ThreatReport = withContext(Dispatchers.IO) {
@@ -65,24 +75,23 @@ class ThreatScanner(private val context: Context) {
         val allowBackup = appInfo != null && (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0
         val permissions = info?.requestedPermissions?.toList().orEmpty()
 
-        var certSubject = ""
-        var certSha = ""
-        val signing = info?.signingInfo
-        val sigs = signing?.let {
-            if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory
-        }
-        if (!sigs.isNullOrEmpty()) {
-            runCatching {
-                val cert = CertificateFactory.getInstance("X.509")
-                    .generateCertificate(ByteArrayInputStream(sigs[0].toByteArray())) as X509Certificate
-                certSubject = cert.subjectX500Principal.name
-                certSha = sha256(cert.encoded)
-            }
-        }
+        val (certSubject, certSha) = certInfo(info?.signingInfo)
 
         val dex = analyseDex(file)
         val nativeLibs = nativeLibraries(file)
         val findings = ArrayList<ThreatFinding>()
+        val notes = ArrayList<String>()
+        if (info == null) {
+            notes += "Android could not parse the APK manifest. It may be corrupt, split-only, or not a real APK."
+            findings += ThreatFinding(
+                "Manifest unreadable", "getPackageArchiveInfo returned null",
+                "Almost no static checks could run, so the score is meaningless for this file.",
+                ThreatSeverity.INFO, 0,
+            )
+        }
+        if (dex.classCount == 0 && info != null) {
+            notes += "No DEX classes were parsed. DEX checks, string extraction and much of the score were skipped (packed, split APK, or unsupported format)."
+        }
 
         addPermissionFinding(permissions, findings)
         addMethodFindings(dex.methods, findings)
@@ -101,7 +110,7 @@ class ThreatScanner(private val context: Context) {
         )
         addNetworkFindings(dex.printable, findings)
         addCertificateFindings(certSubject, findings)
-        if (shell != null) addLiveFindings(shell, pkg, findings)
+        addLiveFindings(pkg, findings, notes)
 
         val score = findings.sumOf { it.weight }.coerceAtMost(100)
         ThreatReport(
@@ -121,6 +130,7 @@ class ThreatScanner(private val context: Context) {
             permissions = permissions,
             score = score,
             findings = findings.sortedByDescending { it.weight },
+            notes = notes,
         )
     }
 
@@ -300,17 +310,19 @@ class ThreatScanner(private val context: Context) {
         )
     }
 
-    private suspend fun addLiveFindings(
-        shell: PrivilegedShell,
+    private fun addLiveFindings(
         pkg: String,
         out: MutableList<ThreatFinding>,
+        notes: MutableList<String>,
     ) {
         if (pkg == "?") return
         val needle = pkg.lowercase(Locale.ROOT)
+        val cr = context.contentResolver
         val acc = runCatching {
-            shell.run(listOf("settings", "get", "secure", "enabled_accessibility_services"), 20_000)
+            Settings.Secure.getString(cr, "enabled_accessibility_services")
         }.getOrNull()
-        if (acc != null && acc.exitCode == 0 && acc.stdout.lowercase(Locale.ROOT).contains(needle)) {
+        if (acc == null) notes += "Enabled accessibility services could not be read on this device."
+        if (acc != null && acc.lowercase(Locale.ROOT).contains(needle)) {
             out += ThreatFinding(
                 "Accessibility service is ACTIVE",
                 "Listed in enabled_accessibility_services",
@@ -319,9 +331,10 @@ class ThreatScanner(private val context: Context) {
             )
         }
         val nl = runCatching {
-            shell.run(listOf("settings", "get", "secure", "enabled_notification_listeners"), 20_000)
+            Settings.Secure.getString(cr, "enabled_notification_listeners")
         }.getOrNull()
-        if (nl != null && nl.exitCode == 0 && nl.stdout.lowercase(Locale.ROOT).contains(needle)) {
+        if (nl == null) notes += "Enabled notification listeners could not be read on this device."
+        if (nl != null && nl.lowercase(Locale.ROOT).contains(needle)) {
             out += ThreatFinding(
                 "Notification listener is ACTIVE",
                 "Listed in enabled_notification_listeners",
@@ -329,6 +342,76 @@ class ThreatScanner(private val context: Context) {
                 ThreatSeverity.HIGH, 12,
             )
         }
+    }
+
+    /** Manifest-level analysis that works even when the APK file itself cannot be read. */
+    fun scanPackageMetadata(pkg: String, reason: String? = null): ThreatReport {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
+        val info = runCatching { pm.getPackageInfo(pkg, flags) }.getOrNull()
+            ?: return ThreatReport(
+                label = pkg, pkg = pkg, version = "?", apkPath = "", sha256 = "",
+                certSubject = "", certSha256 = "", targetSdk = 0, systemApp = false,
+                debuggable = false, allowBackup = false, classCount = 0, nativeLibs = 0,
+                permissions = emptyList(), score = 0,
+                findings = listOf(
+                    ThreatFinding(
+                        "Package not readable", "getPackageInfo failed",
+                        "NestWarden cannot see this package. Check that it is still installed.",
+                        ThreatSeverity.INFO, 0,
+                    )
+                ),
+                notes = listOfNotNull(reason),
+            )
+        val ai = info.applicationInfo
+        val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(pkg)
+        val (subject, certSha) = certInfo(info.signingInfo)
+        val permissions = info.requestedPermissions?.toList().orEmpty()
+        val debug = (ai.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val backup = (ai.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0
+        val system = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        val findings = ArrayList<ThreatFinding>()
+        val notes = ArrayList<String>()
+        reason?.let { notes += "Fallback: $it" }
+        notes += "Manifest-only scan: the APK file was not readable, so DEX, strings, native libraries and SHA-256 were skipped. Start Shizuku for a full scan."
+        addPermissionFinding(permissions, findings)
+        addCertificateFindings(subject, findings)
+        addLiveFindings(pkg, findings, notes)
+        if (debug) findings += ThreatFinding(
+            "Debuggable build", "ApplicationInfo.FLAG_DEBUGGABLE set",
+            "Anyone with ADB can attach a debugger and read runtime data.",
+            ThreatSeverity.MEDIUM, 10,
+        )
+        if (backup) findings += ThreatFinding(
+            "Backup allowed", "android:allowBackup is true",
+            "App data can be extracted through backup channels.",
+            ThreatSeverity.LOW, 3,
+        )
+        return ThreatReport(
+            label = label, pkg = pkg, version = info.versionName ?: "?", apkPath = ai.sourceDir ?: "",
+            sha256 = "", certSubject = subject, certSha256 = certSha,
+            targetSdk = ai.targetSdkVersion, systemApp = system, debuggable = debug, allowBackup = backup,
+            classCount = 0, nativeLibs = 0, permissions = permissions,
+            score = findings.sumOf { it.weight }.coerceAtMost(100),
+            findings = findings.sortedByDescending { it.weight }, notes = notes,
+        )
+    }
+
+    private fun certInfo(signing: SigningInfo?): Pair<String, String> {
+        var subject = ""
+        var sha = ""
+        val sigs = signing?.let {
+            if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory
+        }
+        if (!sigs.isNullOrEmpty()) {
+            runCatching {
+                val cert = CertificateFactory.getInstance("X.509")
+                    .generateCertificate(ByteArrayInputStream(sigs[0].toByteArray())) as X509Certificate
+                subject = cert.subjectX500Principal.name
+                sha = sha256(cert.encoded)
+            }
+        }
+        return subject to sha
     }
 
     private fun collectPrintable(data: ByteArray, out: StringBuilder) {

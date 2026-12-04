@@ -20,7 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
@@ -30,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,13 +44,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.circuitvortex.nestwarden.core.threat.ThreatFinding
 import io.github.circuitvortex.nestwarden.core.threat.ThreatReport
+import io.github.circuitvortex.nestwarden.core.threat.VtState
 import io.github.circuitvortex.nestwarden.ui.ThreatViewModel
 import io.github.circuitvortex.nestwarden.ui.components.Banner
 import io.github.circuitvortex.nestwarden.ui.components.BannerKind
@@ -73,6 +79,8 @@ fun ThreatScreen(vm: ThreatViewModel = viewModel()) {
     }
     var showPicker by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    val clipboard = LocalClipboardManager.current
+    val report = state.report
 
     ScreenScaffold(
         title = "Guard",
@@ -116,7 +124,73 @@ fun ThreatScreen(vm: ThreatViewModel = viewModel()) {
             }
         }
 
-        val report = state.report
+        item {
+            WardenCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Public, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Online reputation", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Optional VirusTotal check. Only the APK's SHA-256 hash is sent, never the APK.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = state.vtEnabled, onCheckedChange = { vm.setVtEnabled(it) })
+                }
+                if (state.vtEnabled) {
+                    OutlinedTextField(
+                        value = state.vtKey,
+                        onValueChange = { vm.setVtKey(it) },
+                        label = { Text("VirusTotal API key") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = { vm.checkOnline() },
+                            enabled = report != null && !state.scanning && state.vt !is VtState.Loading,
+                            modifier = Modifier.padding(top = 6.dp),
+                        ) { Text("Check hash") }
+                        val hash = report?.sha256.orEmpty()
+                        if (hash.isNotBlank()) {
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(hash)) }) {
+                                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Copy SHA-256")
+                            }
+                        }
+                    }
+                    when (val vt = state.vt) {
+                        VtState.Idle -> Unit
+                        VtState.Loading -> Text(
+                            "Contacting VirusTotal…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        VtState.NotFound -> Banner(
+                            "This exact APK is not in VirusTotal yet. Unknown is not clean: no engine has seen this file.",
+                            BannerKind.WARNING,
+                        )
+                        is VtState.Verdict -> VtVerdictCard(vt)
+                        is VtState.Error -> Text(
+                            vt.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    Text(
+                        "Free API key: virustotal.com → your profile → API key. Offline analysis always runs without it.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+
         if (report == null) {
             item {
                 WardenCard {
@@ -149,6 +223,21 @@ fun ThreatScreen(vm: ThreatViewModel = viewModel()) {
             }
             item {
                 Text(report.summary(), style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (report.notes.isNotEmpty()) {
+                item {
+                    WardenCard {
+                        Text("Scan coverage", style = MaterialTheme.typography.titleSmall)
+                        report.notes.forEach { note ->
+                            Text(
+                                "• $note",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
             }
             item { SectionHeader("Findings (${report.findings.size})") }
             if (report.findings.isEmpty()) {
@@ -237,6 +326,45 @@ fun ThreatScreen(vm: ThreatViewModel = viewModel()) {
             },
             confirmButton = { TextButton(onClick = { showPicker = false }) { Text("Close") } },
         )
+    }
+}
+
+@Composable
+private fun VtVerdictCard(vt: VtState.Verdict) {
+    val color = when {
+        vt.malicious > 0 -> MaterialTheme.colorScheme.error
+        vt.suspicious > 0 -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
+    WardenCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    vt.malicious > 0 -> "Flagged by ${vt.malicious} engines"
+                    vt.suspicious > 0 -> "${vt.suspicious} engine(s) suspicious"
+                    else -> "No engine flagged this file"
+                },
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Pill("${vt.malicious}/${vt.total}", color)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "VirusTotal: ${vt.malicious} malicious · ${vt.suspicious} suspicious · ${vt.harmless} harmless · ${vt.undetected} undetected.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (vt.names.isNotEmpty()) {
+            Text("Known as: ${vt.names.joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (vt.malicious == 0) {
+            Text(
+                "No detections at scan time. New or private malware can be missed; treat this as one signal, not a guarantee.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
