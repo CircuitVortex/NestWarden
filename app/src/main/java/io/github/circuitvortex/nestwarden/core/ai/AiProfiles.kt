@@ -170,8 +170,8 @@ object AiParser {
             val parts = spaced.split(Regex("\\s+"), limit = 3)
             val verb = parts[0].uppercase().trim()
             when {
-                verb == "REMOVE" || verb == "REMOVE:" -> pkg(parts)?.let { remove += it } ?: ignored.add(line)
-                verb == "KEEP" || verb == "KEEP:" -> pkg(parts)?.let { keep += it } ?: ignored.add(line)
+                section == AiSection.DEBLOAT && verb == "REMOVE" -> pkg(parts)?.let { remove += it } ?: ignored.add(line)
+                section == AiSection.DEBLOAT && verb == "KEEP" -> pkg(parts)?.let { keep += it } ?: ignored.add(line)
                 section == AiSection.OPTIMIZE -> {
                     when (verb) {
                         "ANIMATIONS", "BLUR", "CONTRAST" -> {
