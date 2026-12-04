@@ -1,0 +1,1 @@
+onError: commandError=true message=INSTRUMENTATION_FAILED: io.github.cyb3rl00m.prune.debug.test/androidx.test.runner.AndroidJUnitRunner

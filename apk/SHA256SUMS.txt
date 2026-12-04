@@ -1,0 +1,1 @@
+c3e08260ee661e742cfb3d1727c9e7d10b2697b1351cb4ce33d4cbbd3c1dc064  dist/NestWarden-1.0.0.apk
