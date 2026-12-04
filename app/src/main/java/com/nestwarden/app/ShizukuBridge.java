@@ -1,13 +1,16 @@
 package com.nestwarden.app;
 
 import android.content.pm.PackageManager;
-import android.os.Build;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.reflect.Method;
+import java.util.concurrent.TimeUnit;
 
 public final class ShizukuBridge {
+
+    private static Method newProcess;
 
     public static boolean available() {
         try {
@@ -33,7 +36,7 @@ public final class ShizukuBridge {
     }
 
     public static String exec(String cmd) {
-        return exec(new String[]{cmd});
+        return exec(new String[]{"sh", "-c", cmd});
     }
 
     public static String exec(String[] cmd) {
@@ -41,12 +44,13 @@ public final class ShizukuBridge {
         if (!granted()) return "ERROR: Shizuku permission not granted";
         Process p = null;
         try {
-            p = rikka.shizuku.Shizuku.newProcess(new String[]{"sh", "-c", join(cmd)}, null, null);
+            p = spawn(cmd);
+            if (p == null) return "ERROR: could not start shell";
             StringBuilder out = new StringBuilder();
             drain(p.getInputStream(), out);
             StringBuilder err = new StringBuilder();
             drain(p.getErrorStream(), err);
-            boolean done = p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS);
+            boolean done = p.waitFor(20, TimeUnit.SECONDS);
             if (!done) {
                 p.destroy();
                 return "ERROR: command timed out";
@@ -60,13 +64,15 @@ public final class ShizukuBridge {
         }
     }
 
-    private static String join(String[] cmd) {
-        StringBuilder sb = new StringBuilder();
-        for (String s : cmd) {
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(s);
+    private static synchronized Process spawn(String[] cmd) throws Exception {
+        if (newProcess == null) {
+            Method m = rikka.shizuku.Shizuku.class.getDeclaredMethod(
+                    "newProcess", String[].class, String[].class, String.class);
+            m.setAccessible(true);
+            newProcess = m;
         }
-        return sb.toString();
+        Object result = newProcess.invoke(null, new Object[]{cmd, null, null});
+        return result instanceof Process ? (Process) result : null;
     }
 
     private static void drain(InputStream in, StringBuilder out) {
@@ -75,9 +81,5 @@ public final class ShizukuBridge {
             while ((line = r.readLine()) != null) out.append(line).append('\n');
         } catch (Throwable ignored) {
         }
-    }
-
-    public static boolean isSupportedSdk() {
-        return Build.VERSION.SDK_INT >= 26;
     }
 }
