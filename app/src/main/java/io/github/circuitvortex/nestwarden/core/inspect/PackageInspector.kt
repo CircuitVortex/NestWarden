@@ -447,7 +447,7 @@ class PackageInspector(private val context: Context) {
 
     private fun standbyBucket(pkg: String): String? = runCatching {
         val usm = context.getSystemService(UsageStatsManager::class.java) ?: return@runCatching null
-        val bucket = usm.appStandbyBuckets.firstOrNull { it.packageName == pkg }?.bucket ?: return@runCatching null
+        val bucket = usm.getAppStandbyBucket(pkg)
         when (bucket) {
             5 -> "Exempted (never restricted)"
             UsageStatsManager.STANDBY_BUCKET_ACTIVE -> "Active"
