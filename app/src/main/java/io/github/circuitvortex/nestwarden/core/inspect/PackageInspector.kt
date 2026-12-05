@@ -2,7 +2,6 @@ package io.github.circuitvortex.nestwarden.core.inspect
 
 import android.Manifest
 import android.app.admin.DevicePolicyManager
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -147,8 +146,8 @@ class PackageInspector(private val context: Context) {
         val launcherComponents = launcherComponents(packageName)
         val components = componentsOf(info, launcherComponents)
         val capabilities = capabilitiesOf(packageName, requested, components)
-        val standby = standbyBucket(packageName)
-        if (standby == null) notes += "App standby bucket is unavailable without usage access."
+        val standby: String? = null
+        notes += "Android does not expose another app's App Standby bucket to unprivileged apps; it is not guessed."
 
         val launcher = components.firstOrNull { it.isLauncher }?.name
         val battery = runCatching {
@@ -445,17 +444,4 @@ class PackageInspector(private val context: Context) {
         paths.sumOf { File(it).length() }.takeIf { it > 0 }
     }.getOrNull()
 
-    private fun standbyBucket(pkg: String): String? = runCatching {
-        val usm = context.getSystemService(UsageStatsManager::class.java) ?: return@runCatching null
-        val bucket = usm.getAppStandbyBucket(pkg)
-        when (bucket) {
-            5 -> "Exempted (never restricted)"
-            UsageStatsManager.STANDBY_BUCKET_ACTIVE -> "Active"
-            UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> "Working set"
-            UsageStatsManager.STANDBY_BUCKET_FREQUENT -> "Frequent"
-            UsageStatsManager.STANDBY_BUCKET_RARE -> "Rare"
-            UsageStatsManager.STANDBY_BUCKET_RESTRICTED -> "Restricted"
-            else -> "Bucket $bucket"
-        }
-    }.getOrNull()
 }
