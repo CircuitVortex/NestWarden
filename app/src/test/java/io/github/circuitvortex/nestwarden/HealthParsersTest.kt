@@ -93,6 +93,8 @@ class BatteryAnalyticsTest {
             BatteryRecord(at(22), 100, 30f, charging = false, screenOn = false),
             BatteryRecord(at(23), 96, 29f, charging = false, screenOn = false),
             BatteryRecord(at(0, dayOffset = 1), 92, 28f, charging = false, screenOn = false),
+            BatteryRecord(at(2, dayOffset = 1), 88, 27f, charging = false, screenOn = false),
+            BatteryRecord(at(4, dayOffset = 1), 84, 27f, charging = false, screenOn = false),
             BatteryRecord(at(6, dayOffset = 1), 80, 26f, charging = false, screenOn = false),
         )
         val overnight = BatteryAnalytics.overnight(records, zone)
