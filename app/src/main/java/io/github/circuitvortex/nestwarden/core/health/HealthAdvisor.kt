@@ -1,6 +1,6 @@
 package io.github.circuitvortex.nestwarden.core.health
 
-import io.github.circuitvortex.nestwarden.core.optimize.Optimizer
+import io.github.circuitvortex.nestwarden.core.optimize.StorageSummary
 import java.time.ZoneId
 
 enum class HealthAction {
@@ -31,7 +31,7 @@ object HealthAdvisor {
 
     fun advise(
         snapshot: HealthSnapshot,
-        storage: Optimizer.StorageSummary?,
+        storage: StorageSummary?,
         history: List<BatteryRecord>,
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<HealthAdvice> {

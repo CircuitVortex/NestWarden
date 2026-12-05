@@ -11,7 +11,7 @@ import io.github.circuitvortex.nestwarden.core.health.BatteryHistoryWorker
 import io.github.circuitvortex.nestwarden.core.health.BatteryRecord
 import io.github.circuitvortex.nestwarden.core.health.HealthAdvisor
 import io.github.circuitvortex.nestwarden.core.health.HealthSnapshot
-import io.github.circuitvortex.nestwarden.core.optimize.Optimizer
+import io.github.circuitvortex.nestwarden.core.optimize.StorageSummary
 import io.github.circuitvortex.nestwarden.repository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 
 data class HealthUiState(
     val snapshot: HealthSnapshot? = null,
-    val storage: Optimizer.StorageSummary? = null,
+    val storage: StorageSummary? = null,
     val history: List<BatteryRecord> = emptyList(),
     val advice: List<io.github.circuitvortex.nestwarden.core.health.HealthAdvice> = emptyList(),
     val loading: Boolean = true,
@@ -48,7 +48,7 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
 
     private var pollJob: Job? = null
     private var storageRefreshedAt = 0L
-    private var cachedStorage: Optimizer.StorageSummary? = null
+    private var cachedStorage: StorageSummary? = null
 
     init {
         viewModelScope.launch {

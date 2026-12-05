@@ -10,7 +10,7 @@ import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.storage.StorageManager
-import android.os.storage.StorageStatsManager
+import android.app.usage.StorageStatsManager
 import java.io.File
 
 data class CpuTicks(val total: Long, val idle: Long)

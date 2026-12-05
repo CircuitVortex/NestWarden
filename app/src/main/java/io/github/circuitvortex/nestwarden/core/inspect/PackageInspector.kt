@@ -11,12 +11,12 @@ import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.content.pm.ProviderInfo
 import android.content.pm.Signature
-import android.net.NetworkSecurityPolicy
+import android.security.NetworkSecurityPolicy
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.os.storage.StorageManager
-import android.os.storage.StorageStatsManager
+import android.app.usage.StorageStatsManager
 import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -449,7 +449,7 @@ class PackageInspector(private val context: Context) {
         val usm = context.getSystemService(UsageStatsManager::class.java) ?: return@runCatching null
         val bucket = usm.appStandbyBuckets.firstOrNull { it.packageName == pkg }?.bucket ?: return@runCatching null
         when (bucket) {
-            UsageStatsManager.STANDBY_BUCKET_EXEMPTED -> "Exempted (never restricted)"
+            5 -> "Exempted (never restricted)"
             UsageStatsManager.STANDBY_BUCKET_ACTIVE -> "Active"
             UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> "Working set"
             UsageStatsManager.STANDBY_BUCKET_FREQUENT -> "Frequent"
