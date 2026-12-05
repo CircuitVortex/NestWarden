@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — 2026-12-05
+
+**New**
+- Package DNA on every app detail page: install source and installer chain, signing
+  certificate, SDK levels, APK/data/cache size, permissions, exported components,
+  privileged capabilities, standby bucket and battery-exemption state. Values a phone
+  does not expose are shown as unavailable instead of being guessed.
+- Explainable removal confidence (0–100) with per-factor evidence and a clear caveat that
+  declared inspection cannot prove removal is safe.
+- Dependency graph screen: one-hop relationships from NestWarden's rule database, shared
+  UIDs and duplicate groups; installed and missing packages are distinguished.
+- System health screen: measured RAM, CPU load/frequencies, thermal status and readable
+  sensors, battery level/current/temperature/health, and storage totals.
+- Evidence-based health advice for memory pressure, low storage, thermal throttling,
+  high battery temperature, low battery and overnight drain. No task-killer advice and no
+  invented numbers.
+- Optional battery history: WorkManager samples every 30 minutes, stored locally, with
+  charge/discharge sessions, overnight-drain detection and a clear-history action. Off by
+  default and synced with the saved setting.
+
+**Changed**
+- Added AndroidX WorkManager 2.10.0.
+
+**Tests**
+- Unit tests for removal confidence, dependency graphs, health parsers, battery analytics
+  and health advice.
+
 ## 2.1.0 — 2026-11-24
 
 **Fixed**

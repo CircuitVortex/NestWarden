@@ -52,8 +52,10 @@ import io.github.circuitvortex.nestwarden.ui.screens.BatchScreen
 import io.github.circuitvortex.nestwarden.ui.screens.CustomizeScreen
 import io.github.circuitvortex.nestwarden.ui.screens.DebloatScreen
 import io.github.circuitvortex.nestwarden.ui.screens.DeviceScreen
+import io.github.circuitvortex.nestwarden.ui.screens.HealthScreen
 import io.github.circuitvortex.nestwarden.ui.screens.HomeScreen
 import io.github.circuitvortex.nestwarden.ui.screens.OptimizeScreen
+import io.github.circuitvortex.nestwarden.ui.screens.PackageGraphScreen
 import io.github.circuitvortex.nestwarden.ui.screens.OptimizeSectionScreen
 import io.github.circuitvortex.nestwarden.ui.screens.RestoreScreen
 import io.github.circuitvortex.nestwarden.ui.screens.ReviewScreen
@@ -78,10 +80,13 @@ object Routes {
     const val COMPAT = "compat"
     const val DUPLICATES = "duplicates"
     const val GUARD = "guard"
+    const val HEALTH = "health"
     const val AI = "ai"
+    const val GRAPH = "graph/{pkg}"
 
     fun customize(level: DebloatLevel) = "customize/${level.number}"
     fun app(pkg: String) = "app/$pkg"
+    fun graph(pkg: String) = "graph/$pkg"
     fun section(s: OptimizationSection) = "section/${s.name}"
     fun batch(id: String) = "batch/$id"
 }
@@ -156,6 +161,7 @@ fun WardenRoot(vm: AppViewModel) {
                 composable(Routes.APPS) { AppsScreen(vm, nav) }
                 composable(Routes.OPTIMIZE) { OptimizeScreen(vm, optimizeVm, nav) }
                 composable(Routes.GUARD) { ThreatScreen() }
+                composable(Routes.HEALTH) { HealthScreen(nav) }
                 composable(Routes.AI) { AiPlanScreen(vm, nav) }
                 composable(Routes.RESTORE) { RestoreScreen(vm, nav) }
                 composable(Routes.CUSTOMIZE, arguments = listOf(navArgument("level") { type = NavType.IntType })) {
@@ -164,6 +170,9 @@ fun WardenRoot(vm: AppViewModel) {
                 composable(Routes.REVIEW) { ReviewScreen(vm, nav) }
                 composable(Routes.APP, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) {
                     AppDetailScreen(vm, nav, it.arguments?.getString("pkg").orEmpty())
+                }
+                composable(Routes.GRAPH, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) {
+                    PackageGraphScreen(vm, nav, it.arguments?.getString("pkg").orEmpty())
                 }
                 composable(Routes.SECTION, arguments = listOf(navArgument("name") { type = NavType.StringType })) {
                     val s = runCatching { OptimizationSection.valueOf(it.arguments?.getString("name").orEmpty()) }

@@ -22,6 +22,22 @@
 - Background app-ops, idle maintenance, cache trimming and animation scales
 - Recommendations based on real usage data
 
+**System health (new in NestWarden)**
+- Measured RAM pressure, per-core CPU load and readable frequencies, thermal status and
+  sensors, battery level/current/temperature/health, and storage totals
+- Explainable advice derived only from measurements; no task killers, fake FPS or invented
+  battery-health numbers
+- Optional 30-minute battery sampling (WorkManager, off by default) with local history,
+  charge/discharge sessions and overnight-drain evidence; clearable at any time
+
+**Package DNA (new in NestWarden)**
+- Install source, signer, SDK levels, storage, permissions, exported components and
+  privileged capabilities read through public Android APIs
+- Explainable removal confidence with per-factor evidence and an explicit reminder that
+  declared inspection cannot prove removal is safe
+- One-hop dependency graph from the rule database, shared UIDs and duplicate groups, with
+  installed/unknown nodes and navigation back to installed packages
+
 **Threat scanner (new in NestWarden)**
 - Static analysis of any APK file or installed app
 - Manifest/permissions, signing certificate, DEX API surface, native libraries
@@ -55,8 +71,10 @@ NestWarden would not exist without **Prune**:
 The Universal Android Debloater package database is also GPL-3.0:
 https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation
 
-NestWarden's additions (threat scanner, rebrand, retheme) are released under the same
-GPL-3.0 license. Original copyright notices are preserved.
+NestWarden's additions (threat scanner, system health, Package DNA, dependency graph,
+rebrand and retheme) are released under the same GPL-3.0 license. Original copyright
+notices are preserved. Third-party libraries are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.circuitvortex.nestwarden.core.inspect.PackageDna
 import io.github.circuitvortex.nestwarden.core.model.AppPackage
 import io.github.circuitvortex.nestwarden.core.model.ChangeType
 import io.github.circuitvortex.nestwarden.core.model.PackageStatus
@@ -132,6 +134,10 @@ fun AppDetailScreen(vm: AppViewModel, nav: Nav, pkg: String) {
         return
     }
     val c = app.classification
+    var showAllComponents by rememberSaveable(app.packageName) { mutableStateOf(false) }
+    val dnaResult by produceState<Result<PackageDna>?>(null, app.packageName, app.status) {
+        value = runCatching { vm.repo.inspector.inspect(app.packageName) }
+    }
     fun review(type: ChangeType) {
         vm.review(vm.planFor(app, type))
         nav.go(Routes.REVIEW)
@@ -183,6 +189,7 @@ fun AppDetailScreen(vm: AppViewModel, nav: Nav, pkg: String) {
                 }
             }
         }
+        packageDnaItems(app, dnaResult, nav, showAllComponents) { showAllComponents = !showAllComponents }
         if (c.warnings.isNotEmpty()) {
             item { SectionHeader("Before you change it") }
             c.warnings.forEach { w ->

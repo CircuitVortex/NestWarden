@@ -221,6 +221,18 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
                 OptionSwitch("Prefer root over Shizuku", "Only matters when both are available.", s.preferRoot) { vm.update { setPreferRoot(it) } }
             }
         }
+        item { SectionHeader("Monitoring") }
+        item {
+            WardenCard {
+                OptionSwitch(
+                    "Background battery sampling",
+                    "Every 30 minutes, WorkManager records battery level, temperature, charging and screen state on this phone. Used for history and overnight-drain detection. Off by default.",
+                    s.batteryMonitoring,
+                ) { vm.setBatteryMonitoring(it) }
+                Text("No app names, accounts or location are collected. Turn it off at any time; clear the stored samples in System health → Battery history.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         item { SectionHeader("About") }
         item {
             WardenCard {

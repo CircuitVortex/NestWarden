@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Smartphone
@@ -131,6 +132,21 @@ fun HomeScreen(vm: AppViewModel, nav: Nav) {
 
         item {
             AccessCard(access.active, access.privileged) { nav.go(Routes.SETUP) }
+        }
+
+        item {
+            WardenCard(onClick = { nav.go(Routes.HEALTH) }, modifier = Modifier.testTag("health_card")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Speed, null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("System health", style = MaterialTheme.typography.titleSmall)
+                        Text("Measured RAM, CPU, thermal, battery and storage",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
 
         item {

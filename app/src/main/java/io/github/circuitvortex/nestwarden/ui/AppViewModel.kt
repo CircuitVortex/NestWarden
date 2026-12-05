@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.circuitvortex.nestwarden.core.history.Batch
 import io.github.circuitvortex.nestwarden.core.history.HistoryEntry
 import io.github.circuitvortex.nestwarden.core.history.HistoryFile
+import io.github.circuitvortex.nestwarden.core.health.BatteryHistoryWorker
 import io.github.circuitvortex.nestwarden.core.model.AppPackage
 import io.github.circuitvortex.nestwarden.core.model.ChangeType
 import io.github.circuitvortex.nestwarden.core.model.PackageStatus
@@ -309,6 +310,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun requestRoot() = viewModelScope.launch {
         val ok = repo.access.requestRoot()
         say(if (ok) "Root access granted." else "Root access was not granted.")
+    }
+
+    fun setBatteryMonitoring(enabled: Boolean) = viewModelScope.launch {
+        repo.settings.setBatteryMonitoring(enabled)
+        BatteryHistoryWorker.sync(getApplication(), enabled)
+        say(if (enabled) "Battery sampling on. A sample is kept every 30 minutes, only on this phone."
+            else "Battery sampling off. Existing history is kept until you clear it.")
     }
 
     fun grantSelfPermissions() = viewModelScope.launch {

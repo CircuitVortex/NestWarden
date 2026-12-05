@@ -16,6 +16,10 @@ import io.github.circuitvortex.nestwarden.core.db.PackageDatabase
 import io.github.circuitvortex.nestwarden.core.device.DeviceInfo
 import io.github.circuitvortex.nestwarden.core.device.DeviceInfoReader
 import io.github.circuitvortex.nestwarden.core.history.HistoryStore
+import io.github.circuitvortex.nestwarden.core.health.BatteryHistoryStore
+import io.github.circuitvortex.nestwarden.core.health.BatteryHistoryWorker
+import io.github.circuitvortex.nestwarden.core.health.HealthReader
+import io.github.circuitvortex.nestwarden.core.inspect.PackageInspector
 import io.github.circuitvortex.nestwarden.core.model.AppPackage
 import io.github.circuitvortex.nestwarden.core.optimize.Optimizer
 import io.github.circuitvortex.nestwarden.core.plan.Executor
@@ -85,6 +89,9 @@ class WardenRepository(val context: Context) {
     val executor = Executor(context, scanner, history)
     val optimizer = Optimizer(context)
     val settings = SettingsStore(context)
+    val health = HealthReader(context)
+    val batteryHistory = BatteryHistoryStore(context)
+    val inspector = PackageInspector(context)
 
     private val _device = MutableStateFlow<DeviceInfo?>(null)
     val device: StateFlow<DeviceInfo?> = _device.asStateFlow()
@@ -95,6 +102,10 @@ class WardenRepository(val context: Context) {
 
     init {
         scope.launch { rescan() }
+        // Keep the opt-in background sampler in sync with the stored preference, including after an app update.
+        scope.launch {
+            settings.settings.collect { BatteryHistoryWorker.sync(context, it.batteryMonitoring) }
+        }
     }
 
     suspend fun rescan() = scanLock.withLock {

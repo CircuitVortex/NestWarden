@@ -14,6 +14,9 @@ NestWarden adds:
 
   - a rebrand and a new color/theme identity
   - an APK threat scanner (static analysis, explainable scoring)
+  - Package DNA, removal confidence and a dependency graph
+  - a System health center with measured RAM/CPU/thermal/battery/storage and optional
+    local battery history
   - additional integrations with the existing plan and restore system
 
 All modified files remain under the GNU General Public License v3.0.

@@ -27,6 +27,8 @@ data class AppSettings(
     val setupDone: Boolean = false,
     val progressLevel: Int = 2,
     val showSystemInOptimizer: Boolean = false,
+    /** Opt-in WorkManager sampling for battery history and overnight-drain detection. */
+    val batteryMonitoring: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -44,6 +46,7 @@ class SettingsStore(private val context: Context) {
         val setupDone = booleanPreferencesKey("setup_done")
         val progressLevel = intPreferencesKey("progress_level")
         val showSystem = booleanPreferencesKey("show_system_optimizer")
+        val batteryMonitoring = booleanPreferencesKey("battery_monitoring")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p: Preferences ->
@@ -58,6 +61,7 @@ class SettingsStore(private val context: Context) {
             setupDone = p[K.setupDone] ?: false,
             progressLevel = p[K.progressLevel] ?: 2,
             showSystemInOptimizer = p[K.showSystem] ?: false,
+            batteryMonitoring = p[K.batteryMonitoring] ?: false,
         )
     }
 
@@ -88,4 +92,5 @@ class SettingsStore(private val context: Context) {
     suspend fun setSetupDone(v: Boolean) = context.dataStore.edit { it[K.setupDone] = v }
     suspend fun setProgressLevel(v: Int) = context.dataStore.edit { it[K.progressLevel] = v }
     suspend fun setShowSystem(v: Boolean) = context.dataStore.edit { it[K.showSystem] = v }
+    suspend fun setBatteryMonitoring(v: Boolean) = context.dataStore.edit { it[K.batteryMonitoring] = v }
 }
